@@ -5,17 +5,29 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { CheckCircle2, Disc3, History, LogIn, LogOut, Music, Play, Sparkles } from 'lucide-react'
 
-type Genre = { id: string; slug: string; name: string; description?: string | null }
-type Track = { videoId: string; title: string; channelTitle: string; thumbnailUrl: string }
+type Genre = {
+  id: string
+  slug: string
+  name: string
+  description?: string | null
+}
+
+type Track = {
+  videoId: string
+  title: string
+  channelTitle: string
+  thumbnailUrl: string
+}
 
 export default function HomePage() {
   const supabase = createClient()
+
   const [userEmail, setUserEmail] = useState<string | null>(null)
   const [genres, setGenres] = useState<Genre[]>([])
   const [selectedGenre, setSelectedGenre] = useState<string>('')
   const [tracks, setTracks] = useState<Track[]>([])
   const [activeTrack, setActiveTrack] = useState<Track | null>(null)
-  const [listenedIds, setListenedIds] = useState<Set<string>>(new Set())
+  const [listenedIds, setListenedIds] = useState<string[]>([])
   const [loadingGenres, setLoadingGenres] = useState<boolean>(true)
   const [loadingQuest, setLoadingQuest] = useState<boolean>(false)
   const [savingId, setSavingId] = useState<string | null>(null)
@@ -24,35 +36,58 @@ export default function HomePage() {
   useEffect(() => {
     async function init() {
       setLoadingGenres(true)
-      const { data: { user } } = await supabase.auth.getUser()
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
       setUserEmail(user?.email ?? null)
-      const { data: genreRows, error } = await supabase.from('genres').select('id, slug, name, description').order('name', { ascending: true })
+
+      const { data: genreRows, error } = await supabase
+        .from('genres')
+        .select('id, slug, name, description')
+        .order('name', { ascending: true })
+
       if (!error && genreRows && genreRows.length > 0) {
         setGenres(genreRows)
         setSelectedGenre(genreRows[0].slug)
       } else if (error) {
-        setStatusMessage(`ƒWƒƒƒ“ƒ‹‚Ì“Ç‚İ‚İ‚É¸”s‚µ‚Ü‚µ‚½: ${error.message}`)
+        setStatusMessage('ã‚¸ãƒ£ãƒ³ãƒ«ã®èª­ã¿è¾¼ã¿ã«å¤±æ•—ã—ã¾ã—ãŸ: ' + error.message)
       }
+
       if (user) {
-        const { data: historyRows } = await supabase.from('listened_history').select('video_id').eq('user_id', user.id)
-        if (historyRows) setListenedIds(new Set(historyRows.map((r) => r.video_id)))
+        const { data: historyRows } = await supabase
+          .from('listened_history')
+          .select('video_id')
+          .eq('user_id', user.id)
+
+        if (historyRows) {
+          setListenedIds(historyRows.map((r) => r.video_id))
+        }
       }
+
       setLoadingGenres(false)
     }
+
     init()
   }, [supabase])
 
   async function handleGoogleLogin() {
     setStatusMessage(null)
-    const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${window.location.origin}/auth/callback` } })
-    if (error) setStatusMessage(`ƒƒOƒCƒ“ƒGƒ‰[: ${error.message}`)
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: `${window.location.origin}/auth/callback`,
+      },
+    })
+    if (error) {
+      setStatusMessage('ãƒ­ã‚°ã‚¤ãƒ³ã‚¨ãƒ©ãƒ¼: ' + error.message)
+    }
   }
 
   async function handleLogout() {
     await supabase.auth.signOut()
     setUserEmail(null)
-    setListenedIds(new Set())
-    setStatusMessage('ƒƒOƒAƒEƒg‚µ‚Ü‚µ‚½B')
+    setListenedIds([])
+    setStatusMessage('ãƒ­ã‚°ã‚¢ã‚¦ãƒˆã—ã¾ã—ãŸã€‚')
   }
 
   async function fetchDailyQuest() {
@@ -60,20 +95,25 @@ export default function HomePage() {
     setLoadingQuest(true)
     setStatusMessage(null)
     setActiveTrack(null)
+
     try {
-      const res = await fetch(`/api/daily-quest?genre=${encodeURIComponent(selectedGenre)}`)
+      const res = await fetch('/api/daily-quest?genre=' + encodeURIComponent(selectedGenre))
       const data = await res.json()
+
       if (!res.ok) {
-        setStatusMessage(data.error || 'ƒ~ƒbƒVƒ‡ƒ“‚Ìæ“¾‚É¸”s‚µ‚Ü‚µ‚½B')
+        setStatusMessage(data.error || 'ãƒŸãƒƒã‚·ãƒ§ãƒ³ã®å–å¾—ã«å¤±æ•—ã—ã¾ã—ãŸã€‚')
         setTracks([])
       } else {
         const nextTracks: Track[] = data.tracks || []
         setTracks(nextTracks)
-        if (nextTracks.length > 0) setActiveTrack(nextTracks[0])
-        if (nextTracks.length === 0) setStatusMessage('ğŒ‚É‡‚¤–¢’®‹È‚ªŒ©‚Â‚©‚è‚Ü‚¹‚ñ‚Å‚µ‚½B•Ê‚ÌƒWƒƒƒ“ƒ‹‚ğ‚¨‚µ‚­‚¾‚³‚¢B')
+        if (nextTracks.length > 0) {
+          setActiveTrack(nextTracks[0])
+        } else {
+          setStatusMessage('æ¡ä»¶ã«åˆã†æœªè´æ›²ãŒè¦‹ã¤ã‹ã‚Šã¾ã›ã‚“ã§ã—ãŸã€‚åˆ¥ã®ã‚¸ãƒ£ãƒ³ãƒ«ã‚’ãŠè©¦ã—ãã ã•ã„ã€‚')
+        }
       }
     } catch {
-      setStatusMessage('’ÊMƒGƒ‰[‚ª”­¶‚µ‚Ü‚µ‚½B')
+      setStatusMessage('é€šä¿¡ã‚¨ãƒ©ãƒ¼ãŒç™ºç”Ÿã—ã¾ã—ãŸã€‚')
     } finally {
       setLoadingQuest(false)
     }
@@ -82,25 +122,43 @@ export default function HomePage() {
   async function markAsListened(track: Track) {
     setSavingId(track.videoId)
     setStatusMessage(null)
-    const { data: { user } } = await supabase.auth.getUser()
+
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
+
     if (!user) {
-      setListenedIds((prev) => new Set(prev).add(track.videoId))
-      setStatusMessage('¡‰ñ‚ÌƒZƒbƒVƒ‡ƒ“‚Åu’®‚¢‚½v‚Éƒ}[ƒN‚µ‚Ü‚µ‚½B}ŠÓ‚É‰i‘±•Û‘¶‚·‚é‚É‚ÍGoogleƒƒOƒCƒ“‚µ‚Ä‚­‚¾‚³‚¢B')
+      setListenedIds((prev) => (prev.includes(track.videoId) ? prev : [...prev, track.videoId]))
+      setStatusMessage('ä»Šå›ã®ã‚»ãƒƒã‚·ãƒ§ãƒ³ã§ã€Œè´ã„ãŸã€ã«ãƒãƒ¼ã‚¯ã—ã¾ã—ãŸã€‚å›³é‘‘ã«æ°¸ç¶šä¿å­˜ã™ã‚‹ã«ã¯Googleãƒ­ã‚°ã‚¤ãƒ³ã—ã¦ãã ã•ã„ã€‚')
       setSavingId(null)
       return
     }
+
     const currentGenreObj = genres.find((g) => g.slug === selectedGenre)
-    const { error } = await supabase.from('listened_history').upsert({ user_id: user.id, video_id: track.videoId, title: track.title, channel_title: track.channelTitle, thumbnail_url: track.thumbnailUrl, genre_id: currentGenreObj?.id ?? null }, { onConflict: 'user_id,video_id' })
+
+    const { error } = await supabase.from('listened_history').upsert(
+      {
+        user_id: user.id,
+        video_id: track.videoId,
+        title: track.title,
+        channel_title: track.channelTitle,
+        thumbnail_url: track.thumbnailUrl,
+        genre_id: currentGenreObj?.id ?? null,
+      },
+      { onConflict: 'user_id,video_id' }
+    )
+
     if (error) {
-      setStatusMessage(`•Û‘¶‚É¸”s‚µ‚Ü‚µ‚½: ${error.message}`)
+      setStatusMessage('ä¿å­˜ã«å¤±æ•—ã—ã¾ã—ãŸ: ' + error.message)
     } else {
-      setListenedIds((prev) => new Set(prev).add(track.videoId))
-      setStatusMessage(`u${track.title}v‚ğ’®‚¢‚½‹È}ŠÓ‚É•Û‘¶‚µ‚Ü‚µ‚½I')
+      setListenedIds((prev) => (prev.includes(track.videoId) ? prev : [...prev, track.videoId]))
+      setStatusMessage(`ã€Œ${track.title}ã€ã‚’è´ã„ãŸæ›²å›³é‘‘ã«ä¿å­˜ã—ã¾ã—ãŸï¼`)
     }
+
     setSavingId(null)
   }
 
-  const completedCount = tracks.filter((t) => listenedIds.has(t.videoId)).length
+  const completedCount = tracks.filter((t) => listenedIds.includes(t.videoId)).length
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
@@ -110,85 +168,161 @@ export default function HomePage() {
             <Disc3 className="h-7 w-7 text-emerald-400" />
             <div>
               <h1 className="text-lg font-bold tracking-tight">musicoll.</h1>
-              <p className="text-xs text-slate-400">–ˆ“ú3‹È‚ÌV‚µ‚¢‰¹Šyƒ~ƒbƒVƒ‡ƒ“</p>
+              <p className="text-xs text-slate-400">æ¯æ—¥3æ›²ã®æ–°ã—ã„éŸ³æ¥½ãƒŸãƒƒã‚·ãƒ§ãƒ³</p>
             </div>
           </div>
+
           <div className="flex items-center gap-3">
-            <Link href="/history" className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm font-medium text-slate-200 transition hover:bg-slate-700">
+            <Link
+              href="/history"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm font-medium text-slate-200 transition hover:bg-slate-700"
+            >
               <History className="h-4 w-4 text-emerald-400" />
-              ’®‚¢‚½‹È}ŠÓ
+              è´ã„ãŸæ›²å›³é‘‘
             </Link>
+
             {userEmail ? (
               <div className="flex items-center gap-2">
                 <span className="hidden text-xs text-slate-300 sm:inline">{userEmail}</span>
-                <button onClick={handleLogout} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-300 transition hover:bg-slate-800">
+                <button
+                  onClick={handleLogout}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-300 transition hover:bg-slate-800"
+                >
                   <LogOut className="h-4 w-4" />
-                  ƒƒOƒAƒEƒg
+                  ãƒ­ã‚°ã‚¢ã‚¦ãƒˆ
                 </button>
               </div>
             ) : (
-              <button onClick={handleGoogleLogin} className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3.5 py-2 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400">
+              <button
+                onClick={handleGoogleLogin}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3.5 py-2 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400"
+              >
                 <LogIn className="h-4 w-4" />
-                GoogleƒƒOƒCƒ“
+                Googleãƒ­ã‚°ã‚¤ãƒ³
               </button>
             )}
           </div>
         </div>
       </header>
+
       <main className="mx-auto max-w-5xl space-y-8 px-4 py-8">
         <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Music className="h-5 w-5 text-emerald-400" />
-              <h2 className="text-base font-semibold">1. ƒWƒƒƒ“ƒ‹‚ğ‘I‚ñ‚Åƒ~ƒbƒVƒ‡ƒ“ŠJn</h2>
+              <h2 className="text-base font-semibold">1. ã‚¸ãƒ£ãƒ³ãƒ«ã‚’é¸ã‚“ã§ãƒŸãƒƒã‚·ãƒ§ãƒ³é–‹å§‹</h2>
             </div>
-            {tracks.length > 0 && <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-medium text-emerald-300">’B¬“x: {completedCount} / {tracks.length} ‹È</span>}
+            {tracks.length > 0 && (
+              <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-medium text-emerald-300">
+                é”æˆåº¦: {completedCount} / {tracks.length} æ›²
+              </span>
+            )}
           </div>
-          {loadingGenres ? (<p className="text-sm text-slate-400">ƒWƒƒƒ“ƒ‹‚ğ“Ç‚İ‚İ’†...</p>) : (
+
+          {loadingGenres ? (
+            <p className="text-sm text-slate-400">ã‚¸ãƒ£ãƒ³ãƒ«ã‚’èª­ã¿è¾¼ã¿ä¸­...</p>
+          ) : (
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-              <select value={selectedGenre} onChange={(e) => setSelectedGenre(e.target.value)} className="flex-1 rounded-xl border border-slate-700 bg-slate-950 px-4 py-2.5 text-sm text-slate-100 focus:border-emerald-400 focus:outline-none">
-                {genres.map((genre) => (<option key={genre.id} value={genre.slug}>{genre.name}</option>))}
+              <select
+                value={selectedGenre}
+                onChange={(e) => setSelectedGenre(e.target.value)}
+                className="flex-1 rounded-xl border border-slate-700 bg-slate-950 px-4 py-2.5 text-sm text-slate-100 focus:border-emerald-400 focus:outline-none"
+              >
+                {genres.map((genre) => (
+                  <option key={genre.id} value={genre.slug}>
+                    {genre.name}
+                  </option>
+                ))}
               </select>
-              <button onClick={fetchDailyQuest} disabled={loadingQuest || !selectedGenre} className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50">
+
+              <button
+                onClick={fetchDailyQuest}
+                disabled={loadingQuest || !selectedGenre}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
+              >
                 <Sparkles className="h-4 w-4" />
-                {loadingQuest ? '‘I‹È’†...' : '¡“ú‚Ì3‹È‚ğæ“¾'}
+                {loadingQuest ? 'é¸æ›²ä¸­...' : 'ä»Šæ—¥ã®3æ›²ã‚’å–å¾—'}
               </button>
             </div>
           )}
-          {statusMessage && <p className="mt-4 rounded-xl border border-slate-700 bg-slate-950/80 px-4 py-2.5 text-sm text-slate-200">{statusMessage}</p>}
+
+          {statusMessage && (
+            <p className="mt-4 rounded-xl border border-slate-700 bg-slate-950/80 px-4 py-2.5 text-sm text-slate-200">
+              {statusMessage}
+            </p>
+          )}
         </section>
+
         {activeTrack && (
           <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6">
-            <h2 className="mb-3 text-base font-semibold">Ä¶’†: {activeTrack.title}</h2>
+            <h2 className="mb-3 text-base font-semibold">å†ç”Ÿä¸­: {activeTrack.title}</h2>
             <div className="aspect-video w-full overflow-hidden rounded-xl border border-slate-800 bg-black">
-              <iframe key={activeTrack.videoId} src={`https://www.youtube.com/embed/${activeTrack.videoId}?autoplay=1`} title={activeTrack.title} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen className="h-full w-full" />
+              <iframe
+                key={activeTrack.videoId}
+                src={`https://www.youtube.com/embed/${activeTrack.videoId}?autoplay=1`}
+                title={activeTrack.title}
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+                className="h-full w-full"
+              />
             </div>
           </section>
         )}
+
         {tracks.length > 0 && (
           <section className="space-y-4">
-            <h2 className="text-base font-semibold">2. ¡“ú‚Ìƒ~ƒbƒVƒ‡ƒ“i3‹Èj</h2>
+            <h2 className="text-base font-semibold">2. ä»Šæ—¥ã®ãƒŸãƒƒã‚·ãƒ§ãƒ³ï¼ˆ3æ›²ï¼‰</h2>
             <div className="grid gap-4 md:grid-cols-3">
               {tracks.map((track, idx) => {
-                const isListened = listenedIds.has(track.videoId)
+                const isListened = listenedIds.includes(track.videoId)
                 return (
-                  <div key={track.videoId} className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
+                  <div
+                    key={track.videoId}
+                    className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-slate-900/70 p-4"
+                  >
                     <div>
                       <div className="relative mb-3 aspect-video overflow-hidden rounded-xl bg-slate-950">
-                        <img src={track.thumbnailUrl} alt={track.title} className="h-full w-full object-cover" />
-                        <span className="absolute left-2 top-2 rounded-md bg-slate-950/80 px-2 py-0.5 text-xs font-semibold text-emerald-300">#{idx + 1}</span>
+                        <img
+                          src={track.thumbnailUrl}
+                          alt={track.title}
+                          className="h-full w-full object-cover"
+                        />
+                        <span className="absolute left-2 top-2 rounded-md bg-slate-950/80 px-2 py-0.5 text-xs font-semibold text-emerald-300">
+                          #{idx + 1}
+                        </span>
                       </div>
-                      <h3 className="line-clamp-2 text-sm font-semibold text-slate-100">{track.title}</h3>
-                      <p className="mt-1 line-clamp-1 text-xs text-slate-400">{track.channelTitle}</p>
+                      <h3 className="line-clamp-2 text-sm font-semibold text-slate-100">
+                        {track.title}
+                      </h3>
+                      <p className="mt-1 line-clamp-1 text-xs text-slate-400">
+                        {track.channelTitle}
+                      </p>
                     </div>
+
                     <div className="mt-4 flex items-center gap-2">
-                      <button onClick={() => setActiveTrack(track)} className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-medium text-slate-100 transition hover:bg-slate-700">
+                      <button
+                        onClick={() => setActiveTrack(track)}
+                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-medium text-slate-100 transition hover:bg-slate-700"
+                      >
                         <Play className="h-3.5 w-3.5 text-emerald-400" />
-                        Ä¶
+                        å†ç”Ÿ
                       </button>
-                      <button onClick={() => markAsListened(track)} disabled={isListened || savingId === track.videoId} className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${isListened ? 'bg-emerald-500/20 text-emerald-300' : 'bg-emerald-500 text-slate-950 hover:bg-emerald-400 disabled:opacity-50'}`}>
+
+                      <button
+                        onClick={() => markAsListened(track)}
+                        disabled={isListened || savingId === track.videoId}
+                        className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
+                          isListened
+                            ? 'bg-emerald-500/20 text-emerald-300'
+                            : 'bg-emerald-500 text-slate-950 hover:bg-emerald-400 disabled:opacity-50'
+                        }`}
+                      >
                         <CheckCircle2 className="h-3.5 w-3.5" />
-                        {isListened ? '’®‚¢‚½Ï‚İ' : savingId === track.videoId ? '•Û‘¶’†...' : '’®‚¢‚½I'}
+                        {isListened
+                          ? 'è´ã„ãŸæ¸ˆã¿'
+                          : savingId === track.videoId
+                          ? 'ä¿å­˜ä¸­...'
+                          : 'è´ã„ãŸï¼'}
                       </button>
                     </div>
                   </div>
