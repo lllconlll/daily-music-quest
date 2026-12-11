@@ -18,7 +18,7 @@ export async function createClient() {
               cookieStore.set(name, value, options)
             )
           } catch {
-            // Server Component からの呼び出し時は無視
+            // Server Component から呼ばれた場合は無視できる
           }
         },
       },
